@@ -1,26 +1,74 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* F1 Dark Theme - Based on Formula 1 Racing Colors */
+  --background: 210 11% 8%;           /* Deep dark background (#131619) */
+  --foreground: 0 0% 95%;             /* Almost white text (#f2f2f2) */
+  --card: 210 11% 10%;                /* Slightly lighter card background (#1a1d20) */
+  --card-foreground: 0 0% 90%;        /* Card text (#e6e6e6) */
+  --popover: 210 11% 10%;             /* Popover background */
+  --popover-foreground: 0 0% 90%;     /* Popover text */
+  --primary: 0 84% 55%;               /* F1 Red (#e10600) */
+  --primary-foreground: 0 0% 98%;     /* White text on red */
+  --secondary: 210 11% 15%;           /* Secondary background (#242831) */
+  --secondary-foreground: 0 0% 85%;   /* Secondary text */
+  --muted: 210 11% 12%;               /* Muted background (#1f2227) */
+  --muted-foreground: 0 0% 60%;       /* Muted text (#999999) */
+  --accent: 210 11% 15%;              /* Accent background */
+  --accent-foreground: 0 0% 85%;      /* Accent text */
+  --destructive: 0 84% 60%;           /* Destructive red */
+  --destructive-foreground: 0 0% 98%; /* White text on destructive */
+  --border: 210 11% 20%;              /* Border color (#2d3238) */
+  --input: 210 11% 15%;               /* Input background */
+  --ring: 0 84% 55%;                  /* Focus ring F1 red */
+  --radius: 0.5rem;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: hsl(var(--border));
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* F1 Racing Inspired Gradients */
+.bg-grid-pattern {
+  background-image: 
+    radial-gradient(circle, rgba(225, 6, 0, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(225, 6, 0, 0.02) 1px, transparent 1px);
+  background-size: 20px 20px, 20px 20px;
+}
+
+.text-gradient {
+  background: linear-gradient(135deg, #e10600, #ff4444, #e10600);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* F1 Racing Theme Accents */
+.f1-accent {
+  background: linear-gradient(135deg, #e10600, #cc0500);
+}
+
+.f1-card {
+  background: linear-gradient(135deg, hsl(var(--card)), hsl(var(--muted)));
+  border: 1px solid hsl(var(--border));
+}
+
+/* Racing Track Lines */
+.racing-lines {
+  background: 
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 50px,
+      rgba(225, 6, 0, 0.1) 50px,
+      rgba(225, 6, 0, 0.1) 52px
+    );
 }

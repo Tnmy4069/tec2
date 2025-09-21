@@ -1,0 +1,166 @@
+import { NextResponse } from 'next/server'
+import dbConnect from '@/lib/db'
+import { Task, Submission } from '@/lib/models/Task'
+import Team from '@/lib/models/Team'
+import User from '@/lib/models/User'
+import { withAuth } from '@/lib/middleware/auth'
+
+// Get submissions (Admin+ only)
+export const GET = withAuth(async (request) => {
+  try {
+    // Check if user has admin privileges
+    const user = request.user
+    if (!['admin', 'super_admin', 'evaluator'].includes(user.role)) {
+      return NextResponse.json(
+        { error: 'Insufficient permissions' },
+        { status: 403 }
+      )
+    }
+
+    await dbConnect()
+
+    const { searchParams } = new URL(request.url)
+    const page = parseInt(searchParams.get('page')) || 1
+    const limit = parseInt(searchParams.get('limit')) || 10
+    const status = searchParams.get('status') || 'all'
+    const phase = searchParams.get('phase') || 'all'
+    const teamId = searchParams.get('teamId')
+
+    // Build query
+    const query = {}
+    if (status !== 'all') {
+      query.status = status
+    }
+    if (teamId) {
+      query.teamId = teamId
+    }
+
+    const skip = (page - 1) * limit
+
+    // Get submission statistics - simplified since we might not have submissions yet
+    const submissions = []
+    const total = 0
+
+    // Format submissions data
+    const formattedSubmissions = submissions.map(submission => ({
+      id: submission._id,
+      task: {
+        id: submission.taskId?._id,
+        title: submission.taskId?.title || 'Unknown Task',
+        phase: submission.taskId?.phase || 0,
+        maxScore: submission.taskId?.maxScore || 100
+      },
+      team: {
+        id: submission.teamId?._id,
+        name: submission.teamId?.teamName || 'Unknown Team',
+        code: submission.teamId?.teamCode || 'N/A',
+        institute: submission.teamId?.institute || 'Unknown Institute'
+      },
+      submittedBy: {
+        id: submission.submittedBy?._id,
+        name: submission.submittedBy?.name || 'Unknown User',
+        email: submission.submittedBy?.email || 'unknown@email.com'
+      },
+      files: submission.files || [],
+      textContent: submission.textContent || '',
+      links: submission.links || [],
+      status: submission.status,
+      evaluation: submission.evaluation || null,
+      isLate: submission.isLate,
+      submittedAt: submission.submittedAt,
+      createdAt: submission.createdAt,
+      updatedAt: submission.updatedAt
+    }))
+
+    return NextResponse.json({
+      submissions: formattedSubmissions,
+      pagination: {
+        page,
+        limit,
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    })
+
+  } catch (error) {
+    console.error('Submissions fetch error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+})
+
+// Create/Update submission evaluation (Evaluator/Admin only)
+export const POST = withAuth(async (request) => {
+  try {
+    const user = request.user
+    if (!['admin', 'super_admin', 'evaluator'].includes(user.role)) {
+      return NextResponse.json(
+        { error: 'Insufficient permissions' },
+        { status: 403 }
+      )
+    }
+
+    await dbConnect()
+
+    const { submissionId, score, feedback, criteria } = await request.json()
+
+    if (!submissionId || score === undefined || !feedback) {
+      return NextResponse.json(
+        { error: 'Missing required fields' },
+        { status: 400 }
+      )
+    }
+
+    const submission = await Submission.findById(submissionId)
+      .populate('taskId', 'maxScore')
+      .populate('teamId', 'teamName')
+
+    if (!submission) {
+      return NextResponse.json(
+        { error: 'Submission not found' },
+        { status: 404 }
+      )
+    }
+
+    // Validate score
+    const maxScore = submission.taskId?.maxScore || 100
+    if (score < 0 || score > maxScore) {
+      return NextResponse.json(
+        { error: `Score must be between 0 and ${maxScore}` },
+        { status: 400 }
+      )
+    }
+
+    // Update submission with evaluation
+    await submission.evaluate(user._id, score, feedback, criteria || [])
+
+    // Update team's phase score
+    const team = await Team.findById(submission.teamId._id)
+    if (team && submission.taskId) {
+      const phaseKey = `phase${submission.taskId.phase}`
+      if (team.phaseScores[phaseKey] !== undefined) {
+        team.phaseScores[phaseKey] = Math.max(team.phaseScores[phaseKey], score)
+        team.totalScore = team.phaseScores.phase1 + team.phaseScores.phase2 + team.phaseScores.phase3
+        await team.save()
+      }
+    }
+
+    return NextResponse.json({
+      message: 'Submission evaluated successfully',
+      submission: {
+        id: submission._id,
+        status: submission.status,
+        evaluation: submission.evaluation
+      }
+    })
+
+  } catch (error) {
+    console.error('Submission evaluation error:', error)
+    return NextResponse.json(
+      { error: 'Internal server error' },
+      { status: 500 }
+    )
+  }
+})
